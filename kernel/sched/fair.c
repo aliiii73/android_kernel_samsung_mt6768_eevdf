@@ -625,6 +625,9 @@ static inline int entity_before(struct sched_entity *a,
 	return (s64)(a->vruntime - b->vruntime) < 0;
 }
 
+/* EEVDF request length: 0.75 ms of physical execution time. */
+#define EEVDF_BASE_SLICE 750000ULL
+
 static inline bool deadline_before(u64 a, u64 b)
 {
 	return (s64)(a - b) < 0;
@@ -4313,7 +4316,7 @@ place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int initial)
 	s64 limit;
 	s64 lag = initial ? 0 : se->vlag;
 
-	se->slice = max_t(u64, sysctl_sched_min_granularity, 1);
+	se->slice = EEVDF_BASE_SLICE;
 	vslice = calc_delta_fair(se->slice, se);
 	limit = calc_delta_fair(max_t(u64, 2 * se->slice, TICK_NSEC), se);
 
@@ -4568,7 +4571,7 @@ check_preempt_tick(struct cfs_rq *cfs_rq, struct sched_entity *curr)
 	if ((s64)(curr->vruntime - curr->deadline) < 0)
 		return;
 
-	curr->slice = max_t(u64, sysctl_sched_min_granularity, 1);
+	curr->slice = EEVDF_BASE_SLICE;
 	curr->deadline = curr->vruntime +
 		calc_delta_fair(curr->slice, curr);
 
@@ -12435,7 +12438,7 @@ static void task_fork_fair(struct task_struct *p)
 	}
 
 	se->vruntime -= cfs_rq->min_vruntime;
-		se->deadline -= cfs_rq->min_vruntime;
+	se->deadline -= cfs_rq->min_vruntime;
 	rq_unlock(rq, &rf);
 }
 
