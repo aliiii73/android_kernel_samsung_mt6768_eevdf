@@ -29,31 +29,51 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            binutils bc bison build-essential flex gcc-aarch64-linux-gnu \
-            gcc-arm-linux-gnueabi libelf-dev libncurses-dev libssl-dev \
-            lld-14 llvm-14 clang-14 python3 rsync
-          test -x /usr/bin/ld.lld-14
-          clang-14 --version
-          /usr/bin/ld.lld-14 --version
+            bc bison build-essential flex libelf-dev libncurses-dev \
+            libssl-dev python3 rsync cpio wget xz-utils
+
+      - name: Install project-pinned ZyC Clang 14 toolchain
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/zyc-clang"
+          wget -q --show-progress \
+            "https://github.com/ZyCromerZ/Clang/releases/download/14.0.6-20250704-release/Clang-14.0.6-20250704.tar.gz" \
+            -O "$RUNNER_TEMP/zyc-clang.tar.gz"
+          tar -xzf "$RUNNER_TEMP/zyc-clang.tar.gz" -C "$HOME/zyc-clang"
+          CLANG_BIN="$(find "$HOME/zyc-clang" -type f -path '*/bin/clang' -perm -111 -print -quit)"
+          test -n "$CLANG_BIN"
+          TOOLCHAIN_BIN="$(dirname "$CLANG_BIN")"
+          for tool in clang ld.lld llvm-objcopy llvm-nm llvm-strip llvm-objdump llvm-readelf aarch64-linux-gnu-gcc arm-linux-gnueabi-gcc; do
+            test -x "$TOOLCHAIN_BIN/$tool" || { echo "Missing tool: $TOOLCHAIN_BIN/$tool"; exit 1; }
+          done
+          echo "TOOLCHAIN_BIN=$TOOLCHAIN_BIN" >> "$GITHUB_ENV"
+          echo "$TOOLCHAIN_BIN" >> "$GITHUB_PATH"
+          "$TOOLCHAIN_BIN/clang" --version
+          "$TOOLCHAIN_BIN/ld.lld" --version
 
       - name: Configure A32 defconfig
+        shell: bash
         run: |
+          set -euxo pipefail
           make O=out ARCH=arm64 \
-            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
-            HOSTLD=/usr/bin/ld.lld-14 \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            CC=clang-14 LD=ld.lld-14 \
+            HOSTCC="$TOOLCHAIN_BIN/clang --ld-path=$TOOLCHAIN_BIN/ld.lld" \
+            HOSTCXX="$TOOLCHAIN_BIN/clang++ --ld-path=$TOOLCHAIN_BIN/ld.lld" \
+            CROSS_COMPILE="$TOOLCHAIN_BIN/aarch64-linux-gnu-" \
+            CROSS_COMPILE_ARM32="$TOOLCHAIN_BIN/arm-linux-gnueabi-" \
+            CC="$TOOLCHAIN_BIN/clang" LD="$TOOLCHAIN_BIN/ld.lld" \
             a32_defconfig
 
       - name: Build kernel Image and device trees
+        shell: bash
         run: |
-          make -j2 O=out ARCH=arm64 \
-            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
-            HOSTLD=/usr/bin/ld.lld-14 \
-            CROSS_COMPILE=aarch64-linux-gnu- \
-            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
-            CC=clang-14 LD=ld.lld-14 \
+          set -euxo pipefail
+          make -j"$(nproc)" O=out ARCH=arm64 \
+            HOSTCC="$TOOLCHAIN_BIN/clang --ld-path=$TOOLCHAIN_BIN/ld.lld" \
+            HOSTCXX="$TOOLCHAIN_BIN/clang++ --ld-path=$TOOLCHAIN_BIN/ld.lld" \
+            CROSS_COMPILE="$TOOLCHAIN_BIN/aarch64-linux-gnu-" \
+            CROSS_COMPILE_ARM32="$TOOLCHAIN_BIN/arm-linux-gnueabi-" \
+            CC="$TOOLCHAIN_BIN/clang" LD="$TOOLCHAIN_BIN/ld.lld" \
             Image.gz dtbs
 
       - name: Upload build configuration and kernel artifacts
