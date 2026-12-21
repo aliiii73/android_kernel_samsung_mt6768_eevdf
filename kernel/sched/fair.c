@@ -35,6 +35,7 @@
 #include <linux/interrupt.h>
 #include <linux/mempolicy.h>
 #include <linux/migrate.h>
+#include <linux/math64.h>
 #include <linux/rbtree_augmented.h>
 #include <linux/task_work.h>
 
@@ -4308,7 +4309,8 @@ place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int initial)
 	u64 vruntime = avg_vruntime(cfs_rq);
 	unsigned long weight = scale_load_down(se->load.weight);
 	s64 load = cfs_rq->avg_load;
-	u64 vslice, limit;
+	u64 vslice;
+	s64 limit;
 	s64 lag = initial ? 0 : se->vlag;
 
 	se->slice = max_t(u64, sysctl_sched_min_granularity, 1);
@@ -4324,7 +4326,7 @@ place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int initial)
 		/* Preserve virtual lag after the entity joins the rq. */
 		if (load) {
 			lag = clamp_t(s64, lag, -limit, limit);
-			lag = div64_s64(lag * (load + weight), load);
+			lag = div64_s64(lag * (load + (s64)weight), load);
 		} else {
 			lag = 0;
 		}
@@ -4400,9 +4402,10 @@ enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 	 * If we're the current task, we must renormalise before calling
 	 * update_curr().
 	 */
-	if (renorm && curr)
+	if (renorm && curr) {
 		se->vruntime += cfs_rq->min_vruntime;
 		se->deadline += cfs_rq->min_vruntime;
+	}
 
 	update_curr(cfs_rq);
 
@@ -4412,9 +4415,10 @@ enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int flags)
 	 * placed in the past could significantly boost this task to the
 	 * fairness detriment of existing tasks.
 	 */
-	if (renorm && !curr)
+	if (renorm && !curr) {
 		se->vruntime += cfs_rq->min_vruntime;
 		se->deadline += cfs_rq->min_vruntime;
+	}
 
 	/*
 	 * When enqueuing a sched_entity, we must:
