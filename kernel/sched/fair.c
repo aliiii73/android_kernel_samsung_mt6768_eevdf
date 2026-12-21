@@ -934,6 +934,10 @@ static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq)
 			WARN_ON_ONCE(1);
 	}
 
+	/* Count successful EEVDF entity selections under rq->lock. */
+	if (se)
+		cfs_rq->eevdf_pick_count++;
+
 	return se;
 }
 
