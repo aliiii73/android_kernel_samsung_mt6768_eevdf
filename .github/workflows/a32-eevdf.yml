@@ -32,6 +32,11 @@ jobs:
             binutils bc bison build-essential flex gcc-aarch64-linux-gnu \
             gcc-arm-linux-gnueabi libelf-dev libncurses-dev libssl-dev \
             lld-14 llvm-14 clang-14 python3 rsync
+          # The kernel's host tools invoke the unversioned GNU linker via collect2.
+          test -x /usr/bin/ld.bfd
+          sudo ln -sf /usr/bin/ld.bfd /usr/local/bin/ld
+          command -v ld
+          ld --version
 
       - name: Configure A32 defconfig
         run: |
