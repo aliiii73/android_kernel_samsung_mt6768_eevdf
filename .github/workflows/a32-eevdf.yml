@@ -34,13 +34,17 @@ jobs:
             lld-14 llvm-14 clang-14 python3 rsync
           # The kernel's host tools invoke the unversioned GNU linker via collect2.
           test -x /usr/bin/ld.bfd
-          sudo ln -sf /usr/bin/ld.bfd /usr/local/bin/ld
-          command -v ld
-          ld --version
+          # GCC's collect2 resolves the host linker from its configured search
+          # path, not reliably from /usr/local/bin on the hosted runner.
+          sudo ln -sf /usr/bin/ld.bfd /usr/bin/ld
+          test -x /usr/bin/ld
+          /usr/bin/ld --version
+          gcc -print-prog-name=ld
 
       - name: Configure A32 defconfig
         run: |
           make O=out ARCH=arm64 \
+            HOSTCC="gcc -B/usr/bin/" HOSTLD=/usr/bin/ld.bfd \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CC=clang-14 LD=ld.lld-14 \
@@ -49,6 +53,7 @@ jobs:
       - name: Build kernel Image and device trees
         run: |
           make -j2 O=out ARCH=arm64 \
+            HOSTCC="gcc -B/usr/bin/" HOSTLD=/usr/bin/ld.bfd \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CC=clang-14 LD=ld.lld-14 \
