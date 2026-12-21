@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build-a32:
     name: Build SM-A325F (MT6768) EEVDF kernel
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
       - name: Checkout EEVDF source
@@ -25,56 +25,52 @@ jobs:
           ref: eevdf/lineage-23.2
           fetch-depth: 1
 
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential flex libelf-dev libncurses-dev \
-            libssl-dev python3 rsync cpio wget xz-utils
-
-      - name: Install project-pinned ZyC Clang 14 toolchain
-        shell: bash
+      - name: Install build dependencies (4.14 Clang baseline)
         run: |
           set -euxo pipefail
-          mkdir -p "$HOME/zyc-clang"
-          wget -q --show-progress \
-            "https://github.com/ZyCromerZ/Clang/releases/download/14.0.6-20250704-release/Clang-14.0.6-20250704.tar.gz" \
-            -O "$RUNNER_TEMP/zyc-clang.tar.gz"
-          tar -xzf "$RUNNER_TEMP/zyc-clang.tar.gz" -C "$HOME/zyc-clang"
-          CLANG_BIN="$(find "$HOME/zyc-clang" -type f -path '*/bin/clang' -perm -111 -print -quit)"
-          test -n "$CLANG_BIN"
-          TOOLCHAIN_BIN="$(dirname "$CLANG_BIN")"
-          for tool in clang ld.lld llvm-objcopy llvm-nm llvm-strip llvm-objdump llvm-readelf aarch64-linux-gnu-gcc arm-linux-gnueabi-gcc; do
-            test -x "$TOOLCHAIN_BIN/$tool" || { echo "Missing tool: $TOOLCHAIN_BIN/$tool"; exit 1; }
-          done
-          echo "TOOLCHAIN_BIN=$TOOLCHAIN_BIN" >> "$GITHUB_ENV"
-          echo "$TOOLCHAIN_BIN" >> "$GITHUB_PATH"
-          "$TOOLCHAIN_BIN/clang" --version
-          "$TOOLCHAIN_BIN/ld.lld" --version
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential clang-14 lld-14 flex git \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            libelf-dev libssl-dev make python3 dwarves rsync
+          clang-14 --version
+          ld.lld-14 --version
+          aarch64-linux-gnu-gcc --version
+          arm-linux-gnueabi-gcc --version
+          printf 'int main(void) { return 0; }\n' | \
+            clang-14 --ld-path=/usr/bin/ld.lld-14 -x c - -o "$RUNNER_TEMP/host-link-test"
+          test -x "$RUNNER_TEMP/host-link-test"
 
       - name: Configure A32 defconfig
         shell: bash
         run: |
           set -euxo pipefail
+          export ARCH=arm64
+          export CC=clang-14
+          export LD=ld.lld-14
+          export KBUILD_BUILD_USER=EEVDF
+          export KBUILD_BUILD_HOST=github-actions
           make O=out ARCH=arm64 \
-            HOSTCC="$TOOLCHAIN_BIN/clang --ld-path=$TOOLCHAIN_BIN/ld.lld" \
-            HOSTCXX="$TOOLCHAIN_BIN/clang++ --ld-path=$TOOLCHAIN_BIN/ld.lld" \
-            CROSS_COMPILE="$TOOLCHAIN_BIN/aarch64-linux-gnu-" \
-            CROSS_COMPILE_ARM32="$TOOLCHAIN_BIN/arm-linux-gnueabi-" \
-            CC="$TOOLCHAIN_BIN/clang" LD="$TOOLCHAIN_BIN/ld.lld" \
+            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
+            HOSTCXX="clang++-14 --ld-path=/usr/bin/ld.lld-14" \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CC=clang-14 LD=ld.lld-14 \
             a32_defconfig
+          test -s out/.config
 
       - name: Build kernel Image and device trees
         shell: bash
         run: |
           set -euxo pipefail
           make -j"$(nproc)" O=out ARCH=arm64 \
-            HOSTCC="$TOOLCHAIN_BIN/clang --ld-path=$TOOLCHAIN_BIN/ld.lld" \
-            HOSTCXX="$TOOLCHAIN_BIN/clang++ --ld-path=$TOOLCHAIN_BIN/ld.lld" \
-            CROSS_COMPILE="$TOOLCHAIN_BIN/aarch64-linux-gnu-" \
-            CROSS_COMPILE_ARM32="$TOOLCHAIN_BIN/arm-linux-gnueabi-" \
-            CC="$TOOLCHAIN_BIN/clang" LD="$TOOLCHAIN_BIN/ld.lld" \
+            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
+            HOSTCXX="clang++-14 --ld-path=/usr/bin/ld.lld-14" \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CC=clang-14 LD=ld.lld-14 LLVM=1 \
             Image.gz dtbs
+          test -s out/arch/arm64/boot/Image.gz
 
       - name: Upload build configuration and kernel artifacts
         if: always()
