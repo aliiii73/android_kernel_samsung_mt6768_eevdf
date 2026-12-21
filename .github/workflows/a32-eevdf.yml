@@ -32,19 +32,15 @@ jobs:
             binutils bc bison build-essential flex gcc-aarch64-linux-gnu \
             gcc-arm-linux-gnueabi libelf-dev libncurses-dev libssl-dev \
             lld-14 llvm-14 clang-14 python3 rsync
-          # The kernel's host tools invoke the unversioned GNU linker via collect2.
-          test -x /usr/bin/ld.bfd
-          # GCC's collect2 resolves the host linker from its configured search
-          # path, not reliably from /usr/local/bin on the hosted runner.
-          sudo ln -sf /usr/bin/ld.bfd /usr/bin/ld
-          test -x /usr/bin/ld
-          /usr/bin/ld --version
-          gcc -print-prog-name=ld
+          test -x /usr/bin/ld.lld-14
+          clang-14 --version
+          /usr/bin/ld.lld-14 --version
 
       - name: Configure A32 defconfig
         run: |
           make O=out ARCH=arm64 \
-            HOSTCC="gcc -B/usr/bin/" HOSTLD=/usr/bin/ld.bfd \
+            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
+            HOSTLD=/usr/bin/ld.lld-14 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CC=clang-14 LD=ld.lld-14 \
@@ -53,7 +49,8 @@ jobs:
       - name: Build kernel Image and device trees
         run: |
           make -j2 O=out ARCH=arm64 \
-            HOSTCC="gcc -B/usr/bin/" HOSTLD=/usr/bin/ld.bfd \
+            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
+            HOSTLD=/usr/bin/ld.lld-14 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
             CC=clang-14 LD=ld.lld-14 \
