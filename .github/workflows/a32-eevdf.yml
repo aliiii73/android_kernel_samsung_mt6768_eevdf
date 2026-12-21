@@ -3,11 +3,16 @@ name: A32 EEVDF kernel build
 on:
   push:
     branches:
+      - "lineage-24.0"
       - "eevdf/lineage-23.2"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: a32-eevdf-build
+  cancel-in-progress: false
 
 jobs:
   build-a32:
@@ -15,7 +20,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 360
     steps:
-      - name: Checkout source
+      - name: Checkout EEVDF source
         uses: actions/checkout@v4
         with:
           ref: eevdf/lineage-23.2
@@ -25,7 +30,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential flex gcc-aarch64-linux-gnu \
+            binutils bc bison build-essential flex gcc-aarch64-linux-gnu \
             gcc-arm-linux-gnueabi libelf-dev libncurses-dev libssl-dev \
             lld-14 llvm-14 clang-14 python3 rsync
 
@@ -37,7 +42,7 @@ jobs:
             CC=clang-14 LD=ld.lld-14 \
             a32_defconfig
 
-      - name: Build Image and device trees
+      - name: Build kernel Image and device trees
         run: |
           make -j2 O=out ARCH=arm64 \
             CROSS_COMPILE=aarch64-linux-gnu- \
@@ -45,15 +50,14 @@ jobs:
             CC=clang-14 LD=ld.lld-14 \
             Image.gz dtbs
 
-      - name: Upload kernel artifacts
+      - name: Upload build configuration and kernel artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: a32-eevdf-lineage-23.2
           if-no-files-found: warn
           path: |
+            out/.config
             out/arch/arm64/boot/Image
             out/arch/arm64/boot/Image.gz
-            out/arch/arm64/boot/Image.gz-dtb
             out/arch/arm64/boot/dts/**/*.dtb
-            out/.config
