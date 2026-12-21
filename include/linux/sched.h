@@ -512,6 +512,11 @@ struct sched_entity {
 	u64				exec_start;
 	u64				sum_exec_runtime;
 	u64				vruntime;
+	/* EEVDF virtual deadline, subtree minimum, saved lag, and request slice. */
+	u64				deadline;
+	u64				min_deadline;
+	s64				vlag;
+	u64				slice;
 #ifdef CONFIG_SCHED_HMP
 	unsigned long pending_load;
 	u32 nr_pending;
