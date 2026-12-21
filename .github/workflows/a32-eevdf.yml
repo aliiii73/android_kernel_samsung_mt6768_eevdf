@@ -3,7 +3,6 @@ name: A32 EEVDF kernel build
 on:
   push:
     branches:
-      - "lineage-24.0"
       - "eevdf/lineage-23.2"
   workflow_dispatch:
 
