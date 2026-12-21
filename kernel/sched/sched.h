@@ -435,6 +435,8 @@ struct cfs_rq {
 	/* EEVDF weighted virtual-time accumulator for queued entities. */
 	s64 avg_vruntime;
 	u64 avg_load;
+	/* Number of successful EEVDF entity selections on this cfs_rq. */
+	u64 eevdf_pick_count;
 #ifndef CONFIG_64BIT
 	u64 min_vruntime_copy;
 #endif
