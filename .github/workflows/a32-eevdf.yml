@@ -30,7 +30,7 @@ jobs:
           set -euxo pipefail
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential clang-14 lld-14 flex git \
+            bc bison build-essential clang-14 lld-14 flex git zip unzip \
             gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
             libelf-dev libssl-dev make python3 dwarves rsync
           clang-14 --version
@@ -71,14 +71,59 @@ jobs:
             CC=clang-14 LD=ld.lld-14 LLVM=1 \
             Image.gz dtbs
           test -s out/arch/arm64/boot/Image.gz
+          gzip -t out/arch/arm64/boot/Image.gz
 
-      - name: Upload build configuration and kernel artifacts
+      - name: Package OrangeFox flashable AnyKernel3 ZIP
+        shell: bash
+        run: |
+          set -euxo pipefail
+          AK3_DIR="$RUNNER_TEMP/AnyKernel3"
+          PKG_DIR="$RUNNER_TEMP/a32-ak3"
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git "$AK3_DIR"
+          mkdir -p "$PKG_DIR"
+          cp -a "$AK3_DIR"/. "$PKG_DIR"/
+          rm -rf "$PKG_DIR/.git"
+          cp out/arch/arm64/boot/Image.gz "$PKG_DIR/Image.gz"
+
+          cat > "$PKG_DIR/anykernel.sh" <<'EOF'
+          #!/sbin/sh
+          properties() { '
+          kernel.string=A32 EEVDF - LineageOS 23.2
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=0
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=a32
+          device.name2=a32xx
+          '; }
+          BLOCK=boot;
+          IS_SLOT_DEVICE=0;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+          . tools/ak3-core.sh;
+          ui_print " ";
+          ui_print "A32 EEVDF kernel";
+          ui_print "Target: Samsung Galaxy A32 4G (SM-A325F / MT6768)";
+          ui_print "ROM: LineageOS 23.2";
+          ui_print "Installer: AnyKernel3";
+          dump_boot;
+          write_boot;
+          EOF
+          chmod 755 "$PKG_DIR/anykernel.sh"
+          (cd "$PKG_DIR" && zip -qr9 "$RUNNER_TEMP/A32-EEVDF-LineageOS-23.2-OrangeFox.zip" .)
+          unzip -t "$RUNNER_TEMP/A32-EEVDF-LineageOS-23.2-OrangeFox.zip"
+          unzip -l "$RUNNER_TEMP/A32-EEVDF-LineageOS-23.2-OrangeFox.zip" | grep -E 'anykernel.sh|tools/ak3-core.sh|Image.gz|META-INF/com/google/android/update-binary'
+          test -s "$RUNNER_TEMP/A32-EEVDF-LineageOS-23.2-OrangeFox.zip"
+
+      - name: Upload flashable ZIP and raw kernel artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: a32-eevdf-lineage-23.2
           if-no-files-found: warn
           path: |
+            ${{ runner.temp }}/A32-EEVDF-LineageOS-23.2-OrangeFox.zip
             out/.config
             out/arch/arm64/boot/Image
             out/arch/arm64/boot/Image.gz
