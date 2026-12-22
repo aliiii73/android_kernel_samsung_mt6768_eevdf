@@ -625,7 +625,7 @@ static inline int entity_before(struct sched_entity *a,
 	return (s64)(a->vruntime - b->vruntime) < 0;
 }
 
-/* EEVDF request length: 0.75 ms of physical execution time. */
+/* Fleux 16 default EEVDF request length: 0.70 ms. */
 #define EEVDF_BASE_SLICE 700000ULL
 
 static inline bool deadline_before(u64 a, u64 b)
