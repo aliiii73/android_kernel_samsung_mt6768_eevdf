@@ -512,10 +512,16 @@ struct sched_entity {
 	u64				exec_start;
 	u64				sum_exec_runtime;
 	u64				vruntime;
-	/* EEVDF virtual deadline, subtree minimum, saved lag, and request slice. */
+	/* Fleux-style EEVDF state; min_deadline/min_slice augment the 4.14 RB tree. */
 	u64				deadline;
 	u64				min_deadline;
-	s64				vlag;
+	u64				min_slice;
+	union {
+		s64			vlag; /* saved virtual lag while off-rq */
+		u64			vprot; /* bounded run-to-parity protection while runnable */
+	};
+	unsigned char		rel_deadline;
+	unsigned char		custom_slice;
 	u64				slice;
 #ifdef CONFIG_SCHED_HMP
 	unsigned long pending_load;
