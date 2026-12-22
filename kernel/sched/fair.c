@@ -870,6 +870,9 @@ static struct sched_entity *__pick_next_entity(struct sched_entity *se)
 	return rb_entry(next, struct sched_entity, run_node);
 }
 
+/* Forward declaration: EEVDF picker uses this before its definition. */
+static inline bool protect_slice(struct sched_entity *se);
+
 /*
  * EEVDF: eligible entities are at or behind weighted virtual time.
  * The augmented tree finds the earliest virtual deadline in that prefix.
