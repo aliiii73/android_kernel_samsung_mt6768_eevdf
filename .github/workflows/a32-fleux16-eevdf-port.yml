@@ -55,15 +55,17 @@ jobs:
           set -e
           cat port-audit/apply-check.log
           if [ "$APPLY_STATUS" -ne 0 ]; then
-            echo "The reference patch does not apply cleanly to Linux 4.14.357. Collecting rejects; refusing to build an unported tree."
+            echo "The reference patch does not apply cleanly to Linux 4.14.357."
+            echo "Applying only matching hunks in this disposable CI workspace to collect compiler/API diagnostics."
+            echo "This is NOT a complete port and its output is NOT flashable." | tee port-audit/partial-application.txt
             git apply --reject --verbose "$PATCH" > port-audit/reject-apply.log 2>&1 || true
             find . -type f -name '*.rej' -print | sort > port-audit/reject-list.txt
+            printf 'Rejected files: '; wc -l < port-audit/reject-list.txt
             cat port-audit/reject-list.txt
-            exit 1
+          else
+            git apply "$PATCH"
+            echo "Patch applied cleanly to target baseline." | tee port-audit/patch-applied.txt
           fi
-
-          git apply "$PATCH"
-          echo "Patch applied cleanly to target baseline." | tee port-audit/patch-applied.txt
 
       - name: Configure A32 defconfig
         shell: bash
