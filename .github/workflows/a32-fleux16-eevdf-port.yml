@@ -63,7 +63,7 @@ jobs:
           grep -q 'pick_eevdf' kernel/sched/fair.c
           grep -q 'update_entity_lag' kernel/sched/fair.c
           grep -q 'set_protect_slice' kernel/sched/fair.c
-          grep -q 'PREEMPT_SHORT' kernel/sched/features.h
+          grep -q 'do_preempt_short' kernel/sched/fair.c
           grep -q 'min_slice' include/linux/sched.h
 
       - name: Configure A32 defconfig
