@@ -321,21 +321,28 @@ void __perf_tracker(u64 wallclock,
 		stall[i] = cpu_stall_ratio(i);
 
 	/* trace for long msg */
-	trace_perf_index_l(
-			K(mm_free),
-			K(mm_available),
+	{
+		struct perf_index_l_data trace_data = {
+			.mm_free = K(mm_free),
+			.mm_available = K(mm_available),
+		};
 #ifdef CONFIG_MTK_BLOCK_TAG
-			iostat->wl,
-			iostat->tp_req_r, iostat->tp_all_r,
-			iostat->reqsize_r, iostat->reqcnt_r,
-			iostat->tp_req_w, iostat->tp_all_w,
-			iostat->reqsize_w, iostat->reqcnt_w,
-			iostat->duration, iostat->q_depth,
-			iostat->top,
-#else
-			0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		trace_data.wl = iostat->wl;
+		trace_data.tp_req_r = iostat->tp_req_r;
+		trace_data.tp_all_r = iostat->tp_all_r;
+		trace_data.reqsize_r = iostat->reqsize_r;
+		trace_data.reqcnt_r = iostat->reqcnt_r;
+		trace_data.tp_req_w = iostat->tp_req_w;
+		trace_data.tp_all_w = iostat->tp_all_w;
+		trace_data.reqsize_w = iostat->reqsize_w;
+		trace_data.reqcnt_w = iostat->reqcnt_w;
+		trace_data.duration = iostat->duration;
+		trace_data.q_depth = iostat->q_depth;
+		trace_data.top = iostat->top;
 #endif
-			stall);
+		memcpy(trace_data.stall, stall, sizeof(trace_data.stall));
+		trace_perf_index_l(&trace_data);
+	}
 }
 
 #if CONFIG_MTK_GAUGE_VERSION == 30
