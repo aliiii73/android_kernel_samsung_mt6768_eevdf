@@ -77,6 +77,63 @@ TRACE_EVENT(perf_index_sbin,
 		__entry->lens, sizeof(u32)))
 );
 
+TRACE_EVENT(perf_index_l,
+	TP_PROTO(long mm_free, long mm_available,
+		 u16 wl,
+		 u32 tp_req_r, u32 tp_all_r,
+		 u32 reqsize_r, u32 reqcnt_r,
+		 u32 tp_req_w, u32 tp_all_w,
+		 u32 reqsize_w, u32 reqcnt_w,
+		 u64 duration, u16 q_depth, u16 top,
+		 int *stall),
+	TP_ARGS(mm_free, mm_available, wl,
+		tp_req_r, tp_all_r, reqsize_r, reqcnt_r,
+		tp_req_w, tp_all_w, reqsize_w, reqcnt_w,
+		duration, q_depth, top, stall),
+	TP_STRUCT__entry(
+		__field(long, mm_free)
+		__field(long, mm_available)
+		__field(u16, wl)
+		__field(u32, tp_req_r)
+		__field(u32, tp_all_r)
+		__field(u32, reqsize_r)
+		__field(u32, reqcnt_r)
+		__field(u32, tp_req_w)
+		__field(u32, tp_all_w)
+		__field(u32, reqsize_w)
+		__field(u32, reqcnt_w)
+		__field(u64, duration)
+		__field(u16, q_depth)
+		__field(u16, top)
+		__dynamic_array(int, stall, 8)
+	),
+	TP_fast_assign(
+		__entry->mm_free = mm_free;
+		__entry->mm_available = mm_available;
+		__entry->wl = wl;
+		__entry->tp_req_r = tp_req_r;
+		__entry->tp_all_r = tp_all_r;
+		__entry->reqsize_r = reqsize_r;
+		__entry->reqcnt_r = reqcnt_r;
+		__entry->tp_req_w = tp_req_w;
+		__entry->tp_all_w = tp_all_w;
+		__entry->reqsize_w = reqsize_w;
+		__entry->reqcnt_w = reqcnt_w;
+		__entry->duration = duration;
+		__entry->q_depth = q_depth;
+		__entry->top = top;
+		memcpy(__get_dynamic_array(stall), stall, 8 * sizeof(int));
+	),
+	TP_printk("free=%ld available=%ld wl=%u read=%u/%u write=%u/%u "
+		  "duration=%llu q_depth=%u top=%u stall=%s",
+		__entry->mm_free, __entry->mm_available, __entry->wl,
+		__entry->tp_req_r, __entry->tp_all_r,
+		__entry->tp_req_w, __entry->tp_all_w,
+		(unsigned long long)__entry->duration,
+		__entry->q_depth, __entry->top,
+		__print_array(__get_dynamic_array(stall), 8, sizeof(int)))
+);
+
 TRACE_EVENT(socket_packet,
 
 	TP_PROTO(
