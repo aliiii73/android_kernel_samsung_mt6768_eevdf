@@ -1054,8 +1054,7 @@ static void set_protect_slice(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	u64 slice = EEVDF_BASE_SLICE;
 	u64 vprot = se->deadline;
 
-	if (sched_feat(RUN_TO_PARITY))
-		slice = cfs_rq_min_slice(cfs_rq);
+	slice = cfs_rq_min_slice(cfs_rq);
 	slice = min(slice, se->slice);
 	if (slice != se->slice)
 		vprot = min_vruntime(vprot,
@@ -4468,12 +4467,12 @@ place_entity(struct cfs_rq *cfs_rq, struct sched_entity *se, int initial)
 	}
 
 	se->vruntime = vruntime - lag;
-	if (se->rel_deadline && sched_feat(PLACE_REL_DEADLINE)) {
+	if (se->rel_deadline) {
 		se->deadline += se->vruntime;
 		se->rel_deadline = 0;
 	} else {
 		se->rel_deadline = 0;
-		if (initial && sched_feat(PLACE_DEADLINE_INITIAL))
+		if (initial)
 			vslice >>= 1;
 		se->deadline = se->vruntime + vslice;
 	}
@@ -9090,13 +9089,12 @@ static void check_preempt_wakeup(struct rq *rq, struct task_struct *p, int wake_
 		bool do_preempt_short;
 
 		update_curr(cfs_rq);
-		do_preempt_short = sched_feat(PREEMPT_SHORT) &&
-				   pse->slice < se->slice;
+		do_preempt_short = pse->slice < se->slice;
 		if (__pick_eevdf(cfs_rq, se, !do_preempt_short) == pse) {
 			if (do_preempt_short)
 				cancel_protect_slice(se);
 			resched_curr(rq);
-		} else if (sched_feat(RUN_TO_PARITY) && do_preempt_short) {
+		} else if (do_preempt_short) {
 			update_protect_slice(cfs_rq, se);
 		}
 	}
