@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -fL --retry 3 \
-            "https://raw.githubusercontent.com/mmm13921/fleur-overclock/498898e665da3944a43d981f48bc593abfd956c3/Fleux%2016%20Patch/MEYS-Fleux16-EEVDF-Backport.patch" \
+            "https://raw.githubusercontent.com/mmm13921/fleur-overclock/main/Fleux%2016%20Patch/MEYS-Fleux16-EEVDF-Backport.patch" \
             -o "$RUNNER_TEMP/MEYS-Fleux16-EEVDF-Backport.patch"
           sha256sum "$RUNNER_TEMP/MEYS-Fleux16-EEVDF-Backport.patch" | tee patch.sha256
           git apply --stat "$RUNNER_TEMP/MEYS-Fleux16-EEVDF-Backport.patch" | tee patch-stat.txt
