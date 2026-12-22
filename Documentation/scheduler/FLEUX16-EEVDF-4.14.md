@@ -47,3 +47,15 @@ A successful `make` is only compile evidence. A valid port additionally requires
 - device boots with a known rollback image available;
 - basic UI, multitasking, idle, suspend/resume and task-group tests;
 - CFS-vs-EEVDF benchmark evidence before making performance claims.
+
+## Current implementation state (branch eevdf/fleux16-4.14-port)
+
+The branch now contains an adapted 4.14 EEVDF implementation, using the existing 4.14 scheduler-class interfaces rather than applying the Fleux 4.19 patch verbatim. It retains the 4.14 RB-tree vruntime ordering for compatibility with the EAS Plus iterator, augments nodes with minimum virtual deadline and minimum request slice, and performs eligible-earliest-deadline selection. Fleux-style lag placement, relative deadline restoration during reweight, deadline renewal, vprot/run-to-parity protection, short-slice wakeup preemption, initial deadline placement and a 700-us request slice are present in the branch.
+
+The following reference features remain deliberately deferred:
+- Delayed dequeue and all associated scheduler core/class ABI changes (sched_delayed, delayed enqueue/dequeue flags, queued-vs-runnable hierarchy accounting, PSI/uclamp/wakeup integration).
+- Public custom-slice scheduling via sched_attr.sched_runtime.
+- Replacing all legacy CFS sysctls with Fleux's new base-slice sysctl.
+
+This is a compatibility-first port of the core EEVDF policy, not a byte-for-byte import of Fleux's Linux 4.19 patch and not yet a full feature-parity port of every Fleux addition. The current CI must build the repository source directly and must not run git apply --reject on the patch. At this update, the latest Fleux-specific code changes still require a fresh CI compile, source review, then device boot testing. No flashable ZIP is produced.
+
