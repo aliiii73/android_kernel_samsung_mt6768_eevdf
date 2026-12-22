@@ -30,7 +30,7 @@ The following non-scheduler compile fixes from the previous work were preserved 
 - MediaTek performance trace payload passed by struct pointer,
 - mount namespace pointer-layout compatibility in `fs/namespace.c`.
 
-At the time this note was created, the Fleux patch had not yet been applied or ported. The new CI workflow is a patch-compatibility gate: it verifies the pinned blob and checks `git apply --check`. It must stop and upload reject diagnostics if the 4.19 patch does not apply to the 4.14 source; no kernel artifact should be described as a Fleux EEVDF build in that case.
+The first strict preflight run (51137543005) verified the patch's pinned blob identity and demonstrated that the raw 4.19 patch does not apply cleanly to the 4.14 source. Rejects were generated in 11 files; `fair.c` and `core.c` contain the largest incompatible sections. The audit artifact is 17581371639. The current diagnostic workflow applies matching hunks only in the disposable CI workspace and then attempts compilation to identify API conflicts. Any partial-patch output is diagnostic only: it is not a complete EEVDF port and must never be flashed. Manual porting of rejected hunks remains required.
 
 ## Boot and packaging are separate
 
