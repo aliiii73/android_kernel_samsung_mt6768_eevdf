@@ -56,7 +56,7 @@ Current code-level items:
 - 700,000 ns default EEVDF request slice.
 - Augmented 4.14 RB tree retains the 4.14/EAS Plus vruntime-order iteration contract and maintains subtree minimum deadline; it now also tracks subtree minimum slice for slice protection. This differs structurally from Fleux 4.19's deadline-keyed tree + subtree minimum vruntime, but implements eligible-earliest-deadline selection without blindly transplanting the newer tree/API.
 - Fleux-style vprot/saved-lag union, request-deadline renewal, run-to-parity protection, short-slice wakeup preemption, initial deadline placement, relative deadline restoration on reweight, and runtime eevdf_pick_count.
-- EEVDF feature flags in kernel/sched/features.h: PLACE_LAG, PLACE_DEADLINE_INITIAL, PLACE_REL_DEADLINE, RUN_TO_PARITY, PREEMPT_SHORT.
+- Fleux placement, run-to-parity and short-slice policy are compiled as fixed EEVDF behavior rather than new SCHED_FEAT bits. The base kernel already uses a 32-bit sysctl_sched_features mask with 32 entries; adding five more would overflow/truncate feature bits and shift existing vendor scheduler feature indices. The five temporary feature entries were removed, while the 32 original feature slots and their ordering are preserved.
 - /proc/sched_debug exposes the pick counter. The counter shows selections only; it is not a correctness/performance proof.
 
 Explicitly deferred / not yet ported:
@@ -64,7 +64,7 @@ Explicitly deferred / not yet ported:
 - Public custom-slice SCHED_ATTR / sched_runtime integration and its userspace round-trip. custom_slice/relative-deadline storage is reserved in the entity layout but no supported userspace custom-slice interface is wired yet.
 - Fleux's wholesale replacement of legacy scheduler tunables by a writable sched_base_slice sysctl. Legacy 4.14 tunables remain for vendor/userspace compatibility; the EEVDF request currently uses the 700-us compile-time default.
 
-The source is not compile-validated yet after the latest Fleux-specific slice-protection changes. Wait for the active CI run and inspect first errors. Do not flash any artifact from a diagnostic partial-patch run. Even a clean compile does not prove bootability; the earlier AnyKernel3 package bootloop cause remains unknown.
+The latest source has a CI build queued for commit e99ff85b8b3bf32ef98185e1cb0df7c29e764dc5 (run 51141621679). Previous CI executions were either using a partial-patch workflow or an intermediate commit and do not validate the current source. Inspect the new run's first compiler error before any more scheduler changes. Do not flash any artifact from a diagnostic partial-patch run. Even a clean compile does not prove bootability; the earlier AnyKernel3 package bootloop cause remains unknown.
 
 ## Previous EEVDF experiment — reference only
 
