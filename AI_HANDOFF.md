@@ -63,6 +63,25 @@ Useful inspection command on that old branch/build:
 su -c 'grep -E "cpu#|eevdf_pick_count" /proc/sched_debug'
 ```
 
+## Device/kernel capabilities inherited from the CFS baseline
+
+These items are already present in the CFS base history and are inherited by the new port branch. They are not new EEVDF work. Confirm the relevant Kconfig option and runtime path before claiming any item is enabled/active on the user's exact ROM:
+
+- **Touchscreen / AOD / DT2W:** SEC input handling has a DOZE guard; STM touchscreen code registers an SMCDSD notifier for DOZE/BLANK events, adjusts touch enable state across AOD/display transitions, and reports FOD press/release/out as multitouch input. The change is credited to `outlawloop` in commit `5bdeaf956d9257fc4127e2f9813d63cd9abc1993`.
+- **Melfas FOD:** MSS100 FOD pressed sysfs support and configuration enablement (commits `51f4c2d1ffb7` and `305e2f780af7`).
+- **Proximity:** SEC input physical proximity sensing range limiting (commit `d240caa7aeba`).
+- **GPU driver:** MediaTek MT6768 Mali/Valhall R32 DDK port/fixups, including R32p1 import and device-specific glue (commits `cf90c45bd6ae`, `75a50e7a23b6`, `262fed480042`, `7b11bb387132`). This describes source integration; confirm the selected module/config and runtime driver before claiming active use.
+- **CPU/CCI:** a CCI overclock/tuning adjustment exists in commit `14fa030e3573`; inspect the active frequency table before quoting any exact limit.
+- **Filesystem / memory:** exFAT filesystem support was added and enabled (commits `c1a244f32a2f`, `524153853db3`); userfaultfd support was enabled by config (commit `c9769328e74a`).
+- **Boot / config:** XZ ramdisk decompression was enabled (commit `f04d04fd14a6`); commonized config names and M22 support were added (commit `815fe6f015a5`).
+- **SELinux:** enforcement paths were made consistent with `selinux_state` (commit `3298c52fbfc9`).
+- **Compiler/build:** Clang 12 build fixups and warning/config cleanups exist (commits `d2e0b407fb7c`, `de79c8564c76`, `ddcb018b3686`).
+- **Networking:** several upstream/backport changes cover netdev UMEM queue references, XFRM Layer-2 IPsec GSO/async callbacks, and shared packet transmit helpers (commits `59cec0376ee6`, `b27c180b9184`, `d507193f6ee1`, `dd2baf438d29`).
+
+**Explicit non-feature:** a previous MT6768 GPU 1.3 GHz OC/max-index change was reverted in commit `592b141dc191`; do not claim that GPU OC is active from that reverted patch.
+
+**Config caveats:** `CONFIG_MTK_SCHED_EAS_POWER_SUPPORT` and `CONFIG_MTK_AEE_FEATURE` were disabled by a config commit (`ddcb018b3686`). The original `a32_defconfig` had `CONFIG_SCHED_WALT` disabled even though WALT source is present.
+
 ## Existing kernel subsystems to preserve
 
 The base source already contains Android/MediaTek-specific scheduler paths. They are not all newly added by this project:
