@@ -1,0 +1,109 @@
+name: A32 Fleux16 EEVDF 4.14 port
+
+on:
+  push:
+    branches:
+      - "eevdf/fleux16-4.14-port"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a32-fleux16-eevdf-port
+  cancel-in-progress: false
+
+jobs:
+  port-and-build:
+    name: Validate Fleux EEVDF patch and build SM-A325F
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout clean 4.14 port branch
+        uses: actions/checkout@v4
+        with:
+          ref: eevdf/fleux16-4.14-port
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential clang-14 lld-14 flex git zip unzip \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            libelf-dev libssl-dev make python3 dwarves rsync curl
+          clang-14 --version
+          ld.lld-14 --version
+
+      - name: Fetch and preflight pinned Fleux 16 EEVDF patch
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p port-audit
+          PATCH="$RUNNER_TEMP/MEYS-Fleux16-EEVDF-Backport.patch"
+          URL="https://raw.githubusercontent.com/mmm13921/fleur-overclock/401654b2b4cf5a95d5ba78e103d76a7720319733/Fleux%2016%20Patch/MEYS-Fleux16-EEVDF-Backport.patch"
+          curl -fL --retry 3 "$URL" -o "$PATCH"
+          ACTUAL="$(git hash-object "$PATCH")"
+          EXPECTED="498898e665da3944a43d981f48bc593abfd956c3"
+          printf 'Expected patch blob: %s\nActual patch blob:   %s\n' "$EXPECTED" "$ACTUAL" | tee port-audit/patch-identity.txt
+          test "$ACTUAL" = "$EXPECTED"
+
+          set +e
+          git apply --check --verbose "$PATCH" > port-audit/apply-check.log 2>&1
+          APPLY_STATUS=$?
+          set -e
+          cat port-audit/apply-check.log
+          if [ "$APPLY_STATUS" -ne 0 ]; then
+            echo "The reference patch does not apply cleanly to Linux 4.14.357. Collecting rejects; refusing to build an unported tree."
+            git apply --reject --verbose "$PATCH" > port-audit/reject-apply.log 2>&1 || true
+            find . -type f -name '*.rej' -print | sort > port-audit/reject-list.txt
+            cat port-audit/reject-list.txt
+            exit 1
+          fi
+
+          git apply "$PATCH"
+          echo "Patch applied cleanly to target baseline." | tee port-audit/patch-applied.txt
+
+      - name: Configure A32 defconfig
+        shell: bash
+        run: |
+          set -euxo pipefail
+          make O=out ARCH=arm64 \
+            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
+            HOSTCXX="clang++-14 --ld-path=/usr/bin/ld.lld-14" \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CC=clang-14 LD=ld.lld-14 \
+            a32_defconfig
+          test -s out/.config
+
+      - name: Build kernel Image and device trees
+        shell: bash
+        run: |
+          set -euxo pipefail
+          make -j"$(nproc)" O=out ARCH=arm64 \
+            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
+            HOSTCXX="clang++-14 --ld-path=/usr/bin/ld.lld-14" \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CC=clang-14 LD=ld.lld-14 LLVM=1 \
+            Image.gz dtbs
+          test -s out/arch/arm64/boot/Image.gz
+          gzip -t out/arch/arm64/boot/Image.gz
+          test -s out/arch/arm64/boot/dts/mediatek/mt6768.dtb
+
+      - name: Upload raw kernel and port audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a32-fleux16-eevdf-4.14-port
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            out/.config
+            out/arch/arm64/boot/Image
+            out/arch/arm64/boot/Image.gz
+            out/arch/arm64/boot/dts/**/*.dtb
+            port-audit/**
+            **/*.rej
