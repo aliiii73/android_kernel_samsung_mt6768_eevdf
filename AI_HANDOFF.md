@@ -34,7 +34,7 @@ https://raw.githubusercontent.com/mmm13921/fleur-overclock/401654b2b4cf5a95d5ba7
 - Patch changes 13 files, including `fair.c`, `core.c`, `sched.h`, `include/linux/sched.h`, sysctl, PSI and scheduler-class files.
 - Important incompatibility: the A32 target is Linux 4.14.357, not the patch's 4.19.325 baseline. Do not apply it blindly or replace whole scheduler files. Adapt the EEVDF algorithm and lifecycle logic to the 4.14 APIs and preserve MTK/vendor hooks.
 
-The new workflow fetches this exact immutable patch, verifies the Git blob SHA-1, runs `git apply --check`, and only builds if it applies cleanly. If it does not, it gathers reject files/logs and stops instead of producing a misleading kernel artifact. That preflight is intentional; rejected hunks must be ported manually.
+The workflow fetches this immutable patch and verifies the Git blob SHA-1. The first strict preflight run (51137543005) proved that it does **not** apply cleanly to the 4.14 baseline: reject files were produced for 11 files, with the largest mismatch in `fair.c` and `core.c`. Its audit artifact is 17581371639. A later diagnostic workflow revision applies only matching hunks in the disposable CI workspace and attempts a compile to expose API/compiler errors. Any output from that partial application is diagnostic only, never a complete port and never flashable. Rejected hunks still require deliberate manual adaptation.
 
 ## Existing work preserved on the new branch
 
