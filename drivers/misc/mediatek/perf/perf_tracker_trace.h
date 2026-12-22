@@ -77,6 +77,8 @@ TRACE_EVENT(perf_index_sbin,
 		__entry->lens, sizeof(u32)))
 );
 
+#ifndef __PERF_INDEX_L_DATA_DEFINED
+#define __PERF_INDEX_L_DATA_DEFINED
 struct perf_index_l_data {
 	long mm_free;
 	long mm_available;
@@ -94,6 +96,7 @@ struct perf_index_l_data {
 	u16 top;
 	int stall[8];
 };
+#endif /* __PERF_INDEX_L_DATA_DEFINED */
 
 TRACE_EVENT(perf_index_l,
 	TP_PROTO(const struct perf_index_l_data *data),
