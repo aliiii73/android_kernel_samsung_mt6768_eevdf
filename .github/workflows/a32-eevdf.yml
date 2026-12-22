@@ -84,6 +84,12 @@ jobs:
           cp -a "$AK3_DIR"/. "$PKG_DIR"/
           rm -rf "$PKG_DIR/.git"
           cp out/arch/arm64/boot/Image.gz "$PKG_DIR/Image.gz"
+          # This device tree declares BOARD_INCLUDE_DTB_IN_BOOTIMG=true.
+          # Ship the freshly built MT6768 DTB so AnyKernel3/magiskboot can
+          # repack it alongside the replacement kernel instead of relying
+          # on an implicitly retained DTB from the currently installed boot.
+          test -s out/arch/arm64/boot/dts/mediatek/mt6768.dtb
+          cp out/arch/arm64/boot/dts/mediatek/mt6768.dtb "$PKG_DIR/dtb"
 
           cat > "$PKG_DIR/anykernel.sh" <<'EOF'
           #!/sbin/sh
@@ -113,7 +119,7 @@ jobs:
           chmod 755 "$PKG_DIR/anykernel.sh"
           (cd "$PKG_DIR" && zip -qr9 "$RUNNER_TEMP/A32-EEVDF-LineageOS-23.2-OrangeFox.zip" .)
           unzip -t "$RUNNER_TEMP/A32-EEVDF-LineageOS-23.2-OrangeFox.zip"
-          unzip -l "$RUNNER_TEMP/A32-EEVDF-LineageOS-23.2-OrangeFox.zip" | grep -E 'anykernel.sh|tools/ak3-core.sh|Image.gz|META-INF/com/google/android/update-binary'
+          unzip -l "$RUNNER_TEMP/A32-EEVDF-LineageOS-23.2-OrangeFox.zip" | grep -E 'anykernel.sh|tools/ak3-core.sh|Image.gz|/dtb$|META-INF/com/google/android/update-binary'
           test -s "$RUNNER_TEMP/A32-EEVDF-LineageOS-23.2-OrangeFox.zip"
 
       - name: Upload flashable ZIP and raw kernel artifacts
