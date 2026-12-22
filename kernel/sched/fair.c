@@ -848,6 +848,21 @@ struct sched_entity *__pick_first_entity(struct cfs_rq *cfs_rq)
 }
 
 /*
+ * Return the next entity in vruntime order. EAS Plus walks the runqueue
+ * timeline to examine candidate tasks; keep this iterator when replacing
+ * the CFS selection policy with EEVDF.
+ */
+static struct sched_entity *__pick_next_entity(struct sched_entity *se)
+{
+	struct rb_node *next = rb_next(&se->run_node);
+
+	if (!next)
+		return NULL;
+
+	return rb_entry(next, struct sched_entity, run_node);
+}
+
+/*
  * EEVDF: eligible entities are at or behind weighted virtual time.
  * The augmented tree finds the earliest virtual deadline in that prefix.
  */
