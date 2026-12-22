@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - "eevdf/fleux16-4.14-port"
+    paths-ignore:
+      - "AI_HANDOFF.md"
+      - "README"
+      - "Documentation/scheduler/**"
   workflow_dispatch:
 
 permissions:
@@ -36,7 +40,7 @@ jobs:
           clang-14 --version
           ld.lld-14 --version
 
-      - name: Fetch and preflight pinned Fleux 16 EEVDF patch
+      - name: Verify pinned Fleux 16 reference and adapted EEVDF source
         shell: bash
         run: |
           set -euxo pipefail
@@ -48,24 +52,19 @@ jobs:
           EXPECTED="498898e665da3944a43d981f48bc593abfd956c3"
           printf 'Expected patch blob: %s\nActual patch blob:   %s\n' "$EXPECTED" "$ACTUAL" | tee port-audit/patch-identity.txt
           test "$ACTUAL" = "$EXPECTED"
-
-          set +e
-          git apply --check --verbose "$PATCH" > port-audit/apply-check.log 2>&1
-          APPLY_STATUS=$?
-          set -e
-          cat port-audit/apply-check.log
-          if [ "$APPLY_STATUS" -ne 0 ]; then
-            echo "The reference patch does not apply cleanly to Linux 4.14.357."
-            echo "Applying only matching hunks in this disposable CI workspace to collect compiler/API diagnostics."
-            echo "This is NOT a complete port and its output is NOT flashable." | tee port-audit/partial-application.txt
-            git apply --reject --verbose "$PATCH" > port-audit/reject-apply.log 2>&1 || true
-            find . -type f -name '*.rej' -print | sort > port-audit/reject-list.txt
-            printf 'Rejected files: '; wc -l < port-audit/reject-list.txt
-            cat port-audit/reject-list.txt
-          else
-            git apply "$PATCH"
-            echo "Patch applied cleanly to target baseline." | tee port-audit/patch-applied.txt
-          fi
+          {
+            echo "Reference: mmm13921/fleur-overclock Fleux 16 Patch"
+            echo "Pinned commit: 401654b2b4cf5a95d5ba78e103d76a7720319733"
+            echo "Target: Linux 4.14.357-openela"
+            echo "The reference patch targets Linux 4.19.325 and is not applied verbatim."
+            echo "The branch contains a manually adapted 4.14 EEVDF implementation."
+            echo "Delayed dequeue is deferred; do not claim that feature is ported."
+          } | tee port-audit/port-strategy.txt
+          grep -q 'pick_eevdf' kernel/sched/fair.c
+          grep -q 'update_entity_lag' kernel/sched/fair.c
+          grep -q 'set_protect_slice' kernel/sched/fair.c
+          grep -q 'PREEMPT_SHORT' kernel/sched/features.h
+          grep -q 'min_slice' include/linux/sched.h
 
       - name: Configure A32 defconfig
         shell: bash
