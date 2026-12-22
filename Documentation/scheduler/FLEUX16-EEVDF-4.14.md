@@ -30,7 +30,7 @@ The following non-scheduler compile fixes from the previous work were preserved 
 - MediaTek performance trace payload passed by struct pointer,
 - mount namespace pointer-layout compatibility in `fs/namespace.c`.
 
-The first strict preflight run (51137543005) verified the patch's pinned blob identity and demonstrated that the raw 4.19 patch does not apply cleanly to the 4.14 source. Rejects were generated in 11 files; `fair.c` and `core.c` contain the largest incompatible sections. The audit artifact is 17581371639. The current diagnostic workflow applies matching hunks only in the disposable CI workspace and then attempts compilation to identify API conflicts. Any partial-patch output is diagnostic only: it is not a complete EEVDF port and must never be flashed. Manual porting of rejected hunks remains required.
+The first strict preflight run (51137543005) verified the patch's pinned blob identity and demonstrated that the raw 4.19 patch does not apply cleanly to the 4.14 source. Rejects were generated in 11 files; `fair.c` and `core.c` contain the largest incompatible sections. The audit artifact is 17581371639. The diagnostic partial-application run (51137932474) failed on missing `sched_delayed`, `DEQUEUE_DELAYED`, `h_nr_queued`, and the 4.14 void-vs-4.19 bool dequeue callback contract. The current workflow does not partially apply the raw patch; it verifies the pinned blob and compiles the adapted branch source directly.
 
 ## Boot and packaging are separate
 
@@ -59,5 +59,5 @@ The following reference features remain deliberately deferred:
 - Public custom-slice scheduling via sched_attr.sched_runtime.
 - Replacing all legacy CFS sysctls with Fleux's new base-slice sysctl.
 
-This is a compatibility-first port of the core EEVDF policy, not a byte-for-byte import of Fleux's Linux 4.19 patch and not yet a full feature-parity port of every Fleux addition. The current CI must build the repository source directly and must not run git apply --reject on the patch. Latest source requires CI compile and full source review, then device boot testing. No flashable ZIP is produced.
+This is a compatibility-first port of the core EEVDF policy, not a byte-for-byte import of Fleux's Linux 4.19 patch and not yet a full feature-parity port of every Fleux addition. The current CI must build the repository source directly and must not run git apply --reject on the patch. Latest source commit is `b33493d868221400a3fc3fd6ab49ec1563e808da`; direct-source CI run 51141880420 has reached the kernel build step. The compile result is not yet confirmed. Full source review and device boot testing are still required. No flashable ZIP is produced.
 
