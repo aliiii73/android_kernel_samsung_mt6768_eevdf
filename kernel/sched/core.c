@@ -3591,6 +3591,14 @@ static void __sched_fork(unsigned long clone_flags, struct task_struct *p)
 	p->se.prev_sum_exec_runtime	= 0;
 	p->se.nr_migrations		= 0;
 	p->se.vruntime			= 0;
+	/* Initialize all EEVDF state for forked tasks and the idle task. */
+	p->se.deadline			= 0;
+	p->se.min_deadline		= 0;
+	p->se.min_slice			= 0;
+	p->se.vlag			= 0;
+	p->se.slice			= 0;
+	p->se.rel_deadline		= 0;
+	p->se.custom_slice		= 0;
 #ifdef CONFIG_SCHED_WALT
 	p->last_sleep_ts		= 0;
 #endif
