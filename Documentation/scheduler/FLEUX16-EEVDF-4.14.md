@@ -1,0 +1,49 @@
+# Fleux 16 EEVDF → A32 Linux 4.14 port notes
+
+## Source identity
+
+The selected reference is the patch `MEYS-Fleux16-EEVDF-Backport.patch` in `mmm13921/fleur-overclock`, pinned at source commit `401654b2b4cf5a95d5ba78e103d76a7720319733` (blob `498898e665da3944a43d981f48bc593abfd956c3`). Its own header says Linux 6.18 EEVDF backported to Fleux 16 / Linux 4.19.325.
+
+Target: Samsung Galaxy A32 4G (SM-A325F, `a32`, MT6768), LineageOS 23.2, Linux 4.14.357-openela.
+
+## Porting constraint
+
+This is not a same-version cherry-pick. The reference patch changes 13 scheduler files and assumes a newer scheduler API. In particular, its lifecycle work changes dequeue/deactivate return semantics, adds delayed-dequeue flags/state, changes PSI and uclamp accounting, adds EEVDF fields and scheduler tunables, and substantially rewrites fair scheduling. The 4.14 target has different declarations and call sites.
+
+A simple copy of `fair.c` is prohibited. Keep the 4.14 implementation as the base and port the algorithm in dependency order:
+1. `sched_entity` and `cfs_rq` state/initialization.
+2. weighted average virtual time and entity lag/eligibility.
+3. virtual deadline and slice lifecycle (enqueue, current execution, tick/replenish, dequeue).
+4. deadline-ordered eligible selection and RB-tree augmentation compatible with 4.14's rbtree API.
+5. wakeup preemption, migration normalization, fork/exit, task-group hierarchy/reweight.
+6. interactions with PSI, uclamp (if present), WALT, HMP, EAS Plus, BORE, CPU hotplug and vendor hooks.
+7. sysctl/debug interfaces and regression counters.
+
+Do not remove 4.14 CFS tunables until all in-tree and out-of-tree/vendor references are audited. If the newer patch's delayed dequeue cannot be implemented coherently in 4.14, first port the core EEVDF algorithm without delayed dequeue and document that feature as deferred; do not half-implement its lifecycle.
+
+## Current branch state
+
+Branch: `eevdf/fleux16-4.14-port`, created from `cfs/lineage-23.2` to avoid inheriting the old experimental scheduler implementation.
+
+The following non-scheduler compile fixes from the previous work were preserved on this branch:
+- bounded UDI and WLAN `sscanf` writes,
+- MediaTek performance trace payload passed by struct pointer,
+- mount namespace pointer-layout compatibility in `fs/namespace.c`.
+
+At the time this note was created, the Fleux patch had not yet been applied or ported. The new CI workflow is a patch-compatibility gate: it verifies the pinned blob and checks `git apply --check`. It must stop and upload reject diagnostics if the 4.19 patch does not apply to the 4.14 source; no kernel artifact should be described as a Fleux EEVDF build in that case.
+
+## Boot and packaging are separate
+
+The earlier 4.14 EEVDF experiment produced successful CI compile/package runs but the user reported a bootloop after flashing the AnyKernel3 ZIP. The cause is unknown. This new workflow deliberately emits raw kernel/DTB artifacts first. Do not restore automatic flashable ZIP packaging until the exact device boot image format, MTK header handling, DTB placement and OrangeFox install behavior are confirmed.
+
+## Acceptance criteria
+
+A successful `make` is only compile evidence. A valid port additionally requires:
+- source audit showing CFS entity selection is no longer the active fair-class policy;
+- eligibility/lag and deadline arithmetic are correct for signed wraparound and entity weights;
+- all scheduler lifecycle paths are covered;
+- no lost WALT/HMP/EAS Plus/BORE/vendor accounting;
+- runtime debug counter increases during normal fair workload;
+- device boots with a known rollback image available;
+- basic UI, multitasking, idle, suspend/resume and task-group tests;
+- CFS-vs-EEVDF benchmark evidence before making performance claims.
