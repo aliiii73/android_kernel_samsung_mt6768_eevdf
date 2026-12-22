@@ -47,6 +47,25 @@ The previous build branch exposed several unrelated 4.14/Clang compatibility pro
 
 These are build/compatibility fixes, not EEVDF features.
 
+## Current Fleux-inspired EEVDF adaptation on the new port branch
+
+The branch eevdf/fleux16-4.14-port now contains actual EEVDF scheduler code, not just documentation or a CI-only patch experiment. The initial implementation files were based on the separately compiled 4.14 EEVDF adaptation from eevdf/lineage-23.2, then extended toward the pinned Fleux 16 design while preserving the 4.14 scheduler-class ABI and MediaTek/EAS Plus hooks.
+
+Current code-level items:
+- EEVDF weighted virtual-time/average-load accounting, eligible-task selection by virtual deadline, and bounded virtual-lag restoration.
+- 700,000 ns default EEVDF request slice.
+- Augmented 4.14 RB tree retains the 4.14/EAS Plus vruntime-order iteration contract and maintains subtree minimum deadline; it now also tracks subtree minimum slice for slice protection. This differs structurally from Fleux 4.19's deadline-keyed tree + subtree minimum vruntime, but implements eligible-earliest-deadline selection without blindly transplanting the newer tree/API.
+- Fleux-style vprot/saved-lag union, request-deadline renewal, run-to-parity protection, short-slice wakeup preemption, initial deadline placement, relative deadline restoration on reweight, and runtime eevdf_pick_count.
+- EEVDF feature flags in kernel/sched/features.h: PLACE_LAG, PLACE_DEADLINE_INITIAL, PLACE_REL_DEADLINE, RUN_TO_PARITY, PREEMPT_SHORT.
+- /proc/sched_debug exposes the pick counter. The counter shows selections only; it is not a correctness/performance proof.
+
+Explicitly deferred / not yet ported:
+- Fleux delayed dequeue (sched_delayed, DEQUEUE_DELAYED, ENQUEUE_DELAYED, queued-vs-runnable counts and changed bool-return scheduler-class dequeue_task ABI). The raw patch's partial application broke 4.14 core.c exactly at these missing declarations. Do not half-port this feature.
+- Public custom-slice SCHED_ATTR / sched_runtime integration and its userspace round-trip. custom_slice/relative-deadline storage is reserved in the entity layout but no supported userspace custom-slice interface is wired yet.
+- Fleux's wholesale replacement of legacy scheduler tunables by a writable sched_base_slice sysctl. Legacy 4.14 tunables remain for vendor/userspace compatibility; the EEVDF request currently uses the 700-us compile-time default.
+
+The source is not compile-validated yet after the latest Fleux-specific slice-protection changes. Wait for the active CI run and inspect first errors. Do not flash any artifact from a diagnostic partial-patch run. Even a clean compile does not prove bootability; the earlier AnyKernel3 package bootloop cause remains unknown.
+
 ## Previous EEVDF experiment — reference only
 
 The old `eevdf/lineage-23.2` branch contains a separate 4.14 scheduler experiment:
@@ -80,6 +99,9 @@ These items are already present in the CFS base history and are inherited by the
 
 **Explicit non-feature:** a previous MT6768 GPU 1.3 GHz OC/max-index change was reverted in commit `592b141dc191`; do not claim that GPU OC is active from that reverted patch.
 
+- **Additional peripheral source imports:** ET5xx fingerprint support and PN547 NFC/secure-element drivers (25ebfd1a25cb); Goodix GW3X fingerprint and Imagis ISG5320A grip-sensor drivers (fcb3ac5721df); Melfas A225F-derived touch source (f8c0d081d9a9); A22 device-tree/driver imports including NXP NFC P61 (20cb4815d1e2, 96922c493544, a06daf9e8ed8). These are repository-source imports; confirm Kconfig + DTS + runtime probe before claiming they are active on SM-A325F.
+- **BPF/BTF / PSI:** BTF-ID resolution/build support and BPF tooling backports (a35c4706f12d, 43b5a71e8726, 115adb2036fd, e72b8360e4a8); per-cgroup PSI tracking backport/config (444e6fbccd48). CONFIG_DEBUG_INFO_BTF was added to a32_lineage_defconfig; do not assume all A32 defconfig variants enable it.
+- **Device-family commonization:** A22/M22/M32/F22 common-source/configuration work (815fe6f015a5, 96922c493544, a06daf9e8ed8, 20cb4815d1e2). Not every device-specific driver, DTS node or config is enabled on A32.
 **Config caveats:** `CONFIG_MTK_SCHED_EAS_POWER_SUPPORT` and `CONFIG_MTK_AEE_FEATURE` were disabled by a config commit (`ddcb018b3686`). The original `a32_defconfig` had `CONFIG_SCHED_WALT` disabled even though WALT source is present.
 
 ## Existing kernel subsystems to preserve
