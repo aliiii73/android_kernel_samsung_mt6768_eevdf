@@ -1,0 +1,72 @@
+name: A32 CFS baseline validation
+
+on:
+  push:
+    branches:
+      - "validation/a32-cfs-baseline"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a32-cfs-baseline-validation
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build clean LineageOS 23.2 CFS baseline for SM-A325F
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout baseline branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          set -euxo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential clang-14 lld-14 flex git zip unzip \
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            libelf-dev libssl-dev make python3 dwarves rsync
+
+      - name: Configure A32 defconfig
+        run: |
+          set -euxo pipefail
+          make O=out ARCH=arm64 \
+            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
+            HOSTCXX="clang++-14 --ld-path=/usr/bin/ld.lld-14" \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CC=clang-14 LD=ld.lld-14 a32_defconfig
+          test -s out/.config
+
+      - name: Build kernel Image and device trees
+        run: |
+          set -euxo pipefail
+          make -j"$(nproc)" O=out ARCH=arm64 \
+            HOSTCC="clang-14 --ld-path=/usr/bin/ld.lld-14" \
+            HOSTCXX="clang++-14 --ld-path=/usr/bin/ld.lld-14" \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_ARM32=arm-linux-gnueabi- \
+            CC=clang-14 LD=ld.lld-14 LLVM=1 Image.gz dtbs
+          test -s out/arch/arm64/boot/Image.gz
+          gzip -t out/arch/arm64/boot/Image.gz
+          test -s out/arch/arm64/boot/dts/mediatek/mt6768.dtb
+
+      - name: Upload clean CFS baseline
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a32-lineage-23.2-cfs-baseline
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            out/.config
+            out/arch/arm64/boot/Image
+            out/arch/arm64/boot/Image.gz
+            out/arch/arm64/boot/dts/**/*.dtb
