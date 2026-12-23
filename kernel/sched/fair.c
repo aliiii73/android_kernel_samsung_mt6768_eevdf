@@ -704,67 +704,11 @@ static int entity_eligible(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	return avg >= entity_key(cfs_rq, se) * load;
 }
 
-static void min_deadline_recompute(struct sched_entity *se)
-{
-	struct rb_node *node;
-	struct sched_entity *child;
-
-	se->min_deadline = se->deadline;
-	se->min_slice = se->slice;
-	node = se->run_node.rb_right;
-	if (node) {
-		child = rb_entry(node, struct sched_entity, run_node);
-		if (deadline_before(child->min_deadline, se->min_deadline))
-			se->min_deadline = child->min_deadline;
-		se->min_slice = min(se->min_slice, child->min_slice);
-	}
-	node = se->run_node.rb_left;
-	if (node) {
-		child = rb_entry(node, struct sched_entity, run_node);
-		if (deadline_before(child->min_deadline, se->min_deadline))
-			se->min_deadline = child->min_deadline;
-		se->min_slice = min(se->min_slice, child->min_slice);
-	}
-}
-
-static void min_deadline_propagate(struct rb_node *rb, struct rb_node *stop)
-{
-	while (rb != stop) {
-		struct sched_entity *se =
-			rb_entry(rb, struct sched_entity, run_node);
-		u64 old_min_deadline = se->min_deadline;
-		u64 old_min_slice = se->min_slice;
-
-		min_deadline_recompute(se);
-		if (se->min_deadline == old_min_deadline &&
-		    se->min_slice == old_min_slice)
-			break;
-		rb = rb_parent(&se->run_node);
-	}
-}
-
-static void min_deadline_copy(struct rb_node *rb_old, struct rb_node *rb_new)
-{
-	struct sched_entity *old =
-		rb_entry(rb_old, struct sched_entity, run_node);
-	struct sched_entity *new =
-		rb_entry(rb_new, struct sched_entity, run_node);
-
-	new->min_deadline = old->min_deadline;
-	new->min_slice = old->min_slice;
-}
-
-static void min_deadline_rotate(struct rb_node *rb_old, struct rb_node *rb_new)
-{
-	min_deadline_copy(rb_old, rb_new);
-	min_deadline_recompute(rb_entry(rb_old, struct sched_entity, run_node));
-}
-
-static const struct rb_augment_callbacks min_deadline_cb = {
-	.propagate = min_deadline_propagate,
-	.copy = min_deadline_copy,
-	.rotate = min_deadline_rotate,
-};
+/*
+ * Delayed dequeue is intentionally disabled in this Linux 4.14 port.
+ * Use the native cached RB tree primitives; EEVDF selection scans eligible
+ * entities directly instead of maintaining custom augmented-tree metadata.
+ */
 
 static void update_min_vruntime(struct cfs_rq *cfs_rq)
 {
@@ -813,17 +757,10 @@ static void __enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	bool leftmost = true;
 
 	avg_vruntime_add(cfs_rq, se);
-	se->min_deadline = se->deadline;
-	se->min_slice = se->slice;
 
 	while (*link) {
 		parent = *link;
 		entry = rb_entry(parent, struct sched_entity, run_node);
-
-		/* Propagate a new subtree minimum along the insertion path. */
-		if (deadline_before(se->deadline, entry->min_deadline))
-			entry->min_deadline = se->deadline;
-		entry->min_slice = min(entry->min_slice, se->slice);
 
 		if (entity_before(se, entry)) {
 			link = &parent->rb_left;
@@ -834,14 +771,13 @@ static void __enqueue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 	}
 
 	rb_link_node(&se->run_node, parent, link);
-	rb_insert_augmented_cached(&se->run_node, &cfs_rq->tasks_timeline,
-				   leftmost, &min_deadline_cb);
+	rb_insert_color_cached(&se->run_node,
+			       &cfs_rq->tasks_timeline, leftmost);
 }
 
 static void __dequeue_entity(struct cfs_rq *cfs_rq, struct sched_entity *se)
 {
-	rb_erase_augmented_cached(&se->run_node, &cfs_rq->tasks_timeline,
-				  &min_deadline_cb);
+	rb_erase_cached(&se->run_node, &cfs_rq->tasks_timeline);
 	avg_vruntime_sub(cfs_rq, se);
 }
 
@@ -877,13 +813,19 @@ static inline bool protect_slice(struct sched_entity *se);
  * EEVDF: eligible entities are at or behind weighted virtual time.
  * The augmented tree finds the earliest virtual deadline in that prefix.
  */
+/*
+ * EEVDF: choose the eligible entity with the earliest virtual deadline.
+ *
+ * The 4.14 compatibility path intentionally uses a linear scan. This avoids
+ * relying on custom RB-tree augmentation while keeping the tree ordered by
+ * vruntime for the MediaTek EAS Plus walkers.
+ */
 static struct sched_entity *__pick_eevdf(struct cfs_rq *cfs_rq,
 					 struct sched_entity *curr,
 					 bool protect)
 {
-	struct rb_node *node = cfs_rq->tasks_timeline.rb_root.rb_node;
+	struct rb_node *node;
 	struct sched_entity *best = NULL;
-	struct sched_entity *best_left = NULL;
 
 	if (cfs_rq->nr_running == 1)
 		return curr && curr->on_rq ? curr : __pick_first_entity(cfs_rq);
@@ -892,65 +834,18 @@ static struct sched_entity *__pick_eevdf(struct cfs_rq *cfs_rq,
 		curr = NULL;
 	if (curr && protect && protect_slice(curr))
 		return curr;
-	best = curr;
 
-	while (node) {
+	best = curr;
+	for (node = rb_first_cached(&cfs_rq->tasks_timeline);
+	     node; node = rb_next(node)) {
 		struct sched_entity *se =
 			rb_entry(node, struct sched_entity, run_node);
 
-		/* This entity and its right subtree are ineligible. */
-		if (!entity_eligible(cfs_rq, se)) {
-			node = node->rb_left;
+		if (!entity_eligible(cfs_rq, se))
 			continue;
-		}
 
 		if (!best || entity_deadline_before(se, best))
 			best = se;
-
-		/* All entities in this left subtree are eligible. */
-		if (node->rb_left) {
-			struct sched_entity *left =
-				rb_entry(node->rb_left, struct sched_entity, run_node);
-
-			if (!best_left ||
-			    deadline_before(left->min_deadline,
-					    best_left->min_deadline))
-				best_left = left;
-
-			if (left->min_deadline == se->min_deadline)
-				break;
-		}
-
-		if (se->deadline == se->min_deadline)
-			break;
-
-		node = node->rb_right;
-	}
-
-	if (!best)
-		return NULL;
-
-	if (!best_left ||
-	    !deadline_before(best_left->min_deadline, best->deadline))
-		return best;
-
-	/* Resolve the exact entity carrying the best subtree deadline. */
-	node = &best_left->run_node;
-	while (node) {
-		struct sched_entity *se =
-			rb_entry(node, struct sched_entity, run_node);
-
-		if (se->deadline == se->min_deadline)
-			return se;
-
-		if (node->rb_left &&
-		    rb_entry(node->rb_left, struct sched_entity, run_node)->min_deadline
-				== se->min_deadline) {
-			node = node->rb_left;
-			continue;
-		}
-
-		node = node->rb_right;
 	}
 
 	return best;
@@ -1038,17 +933,21 @@ static bool update_deadline(struct cfs_rq *cfs_rq, struct sched_entity *se)
 /* Return the shortest remaining request on this cfs_rq. */
 static u64 cfs_rq_min_slice(struct cfs_rq *cfs_rq)
 {
-	struct rb_node *root = cfs_rq->tasks_timeline.rb_root.rb_node;
+	struct rb_node *node;
 	struct sched_entity *curr = cfs_rq->curr;
 	u64 min_slice = ~0ULL;
 
 	if (curr && curr->on_rq)
 		min_slice = curr->slice;
-	if (root) {
+
+	for (node = rb_first_cached(&cfs_rq->tasks_timeline);
+	     node; node = rb_next(node)) {
 		struct sched_entity *se =
-			rb_entry(root, struct sched_entity, run_node);
-		min_slice = min(min_slice, se->min_slice);
+			rb_entry(node, struct sched_entity, run_node);
+
+		min_slice = min(min_slice, se->slice);
 	}
+
 	return min_slice;
 }
 
