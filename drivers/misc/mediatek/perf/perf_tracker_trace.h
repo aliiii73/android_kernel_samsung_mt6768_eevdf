@@ -155,6 +155,65 @@ TRACE_EVENT(tcp_rtt,
 		__entry->family, __entry->daddr, __entry->rtt)
 );
 
+TRACE_EVENT(perf_index_l,
+	TP_PROTO(
+		long free_mem, long avail_mem,
+		int io_wl, int io_req_r, int io_all_r,
+		int io_reqsz_r, int io_reqc_r,
+		int io_req_w, int io_all_w,
+		int io_reqsz_w, int io_reqc_w,
+		u64 io_duration, int io_q_depth, int io_top,
+		int *stall
+	),
+	TP_ARGS(free_mem, avail_mem, io_wl, io_req_r, io_all_r,
+		io_reqsz_r, io_reqc_r, io_req_w, io_all_w,
+		io_reqsz_w, io_reqc_w, io_duration, io_q_depth,
+		io_top, stall),
+	TP_STRUCT__entry(
+		__field(long, free_mem)
+		__field(long, avail_mem)
+		__field(int, io_wl)
+		__field(int, io_req_r)
+		__field(int, io_all_r)
+		__field(int, io_reqsz_r)
+		__field(int, io_reqc_r)
+		__field(int, io_req_w)
+		__field(int, io_all_w)
+		__field(int, io_reqsz_w)
+		__field(int, io_reqc_w)
+		__field(u64, io_duration)
+		__field(int, io_q_depth)
+		__field(int, io_top)
+		__array(int, stall, 8)
+	),
+	TP_fast_assign(
+		__entry->free_mem = free_mem;
+		__entry->avail_mem = avail_mem;
+		__entry->io_wl = io_wl;
+		__entry->io_req_r = io_req_r;
+		__entry->io_all_r = io_all_r;
+		__entry->io_reqsz_r = io_reqsz_r;
+		__entry->io_reqc_r = io_reqc_r;
+		__entry->io_req_w = io_req_w;
+		__entry->io_all_w = io_all_w;
+		__entry->io_reqsz_w = io_reqsz_w;
+		__entry->io_reqc_w = io_reqc_w;
+		__entry->io_duration = io_duration;
+		__entry->io_q_depth = io_q_depth;
+		__entry->io_top = io_top;
+		memcpy(__entry->stall, stall, sizeof(int) * 8);
+	),
+	TP_printk("free=%ld avail=%ld io=%d|%d|%d|%d|%d|%d|%d|%d|%d|%llu|%d|%d stall=%s",
+		__entry->free_mem, __entry->avail_mem,
+		__entry->io_wl, __entry->io_req_r, __entry->io_all_r,
+		__entry->io_reqsz_r, __entry->io_reqc_r,
+		__entry->io_req_w, __entry->io_all_w,
+		__entry->io_reqsz_w, __entry->io_reqc_w,
+		(unsigned long long)__entry->io_duration,
+		__entry->io_q_depth, __entry->io_top,
+		__print_array(__entry->stall, 8, sizeof(int)))
+);
+
 #endif /*_PERF_TRACKER_TRACE_H */
 
 #undef TRACE_INCLUDE_PATH
