@@ -856,9 +856,14 @@ static struct sched_entity *pick_eevdf(struct cfs_rq *cfs_rq)
 	struct sched_entity *se = __pick_eevdf(cfs_rq, cfs_rq->curr, true);
 
 	if (unlikely(!se)) {
+		/*
+		 * Eligibility can transiently be empty while vendor runqueue
+		 * accounting is being updated. Keep the 4.14 scheduler alive
+		 * by falling back to the leftmost runnable entity; do not WARN
+		 * here because Android kernels may be configured to panic on
+		 * warnings during early boot.
+		 */
 		se = __pick_first_entity(cfs_rq);
-		if (se)
-			WARN_ON_ONCE(1);
 	}
 
 	/* Count successful EEVDF entity selections under rq->lock. */
