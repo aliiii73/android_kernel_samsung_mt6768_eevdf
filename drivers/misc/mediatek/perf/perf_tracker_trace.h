@@ -162,12 +162,12 @@ TRACE_EVENT(perf_index_l,
 		int io_reqsz_r, int io_reqc_r,
 		int io_req_w, int io_all_w,
 		int io_reqsz_w, int io_reqc_w,
-		u64 io_duration, int queue_depth, int io_top,
+		u64 io_duration, int io_queue_depth, int io_top,
 		int *stall
 	),
 	TP_ARGS(free_mem, avail_mem, io_wl, io_req_r, io_all_r,
 		io_reqsz_r, io_reqc_r, io_req_w, io_all_w,
-		io_reqsz_w, io_reqc_w, io_duration, queue_depth,
+		io_reqsz_w, io_reqc_w, io_duration, io_queue_depth,
 		io_top, stall),
 	TP_STRUCT__entry(
 		__field(long, free_mem)
@@ -182,7 +182,7 @@ TRACE_EVENT(perf_index_l,
 		__field(int, io_reqsz_w)
 		__field(int, io_reqc_w)
 		__field(u64, io_duration)
-		__field(int, queue_depth)
+		__field(int, io_queue_depth)
 		__field(int, io_top)
 		__array(int, stall, 8)
 	),
@@ -199,7 +199,7 @@ TRACE_EVENT(perf_index_l,
 		__entry->io_reqsz_w = io_reqsz_w;
 		__entry->io_reqc_w = io_reqc_w;
 		__entry->io_duration = io_duration;
-		__entry->queue_depth = queue_depth;
+		__entry->io_queue_depth = io_queue_depth;
 		__entry->io_top = io_top;
 		memcpy(__entry->stall, stall, sizeof(int) * 8);
 	),
@@ -210,7 +210,7 @@ TRACE_EVENT(perf_index_l,
 		__entry->io_req_w, __entry->io_all_w,
 		__entry->io_reqsz_w, __entry->io_reqc_w,
 		(unsigned long long)__entry->io_duration,
-		__entry->queue_depth, __entry->io_top,
+		__entry->io_queue_depth, __entry->io_top,
 		__print_array(__entry->stall, 8, sizeof(int)))
 );
 
