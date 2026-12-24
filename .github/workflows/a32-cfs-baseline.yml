@@ -70,3 +70,5 @@ jobs:
             out/arch/arm64/boot/Image
             out/arch/arm64/boot/Image.gz
             out/arch/arm64/boot/dts/**/*.dtb
+
+# Rebuild after MediaTek perf trace argument correction.
